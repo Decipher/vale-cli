@@ -1,0 +1,109 @@
+# `ls-rules`: the rules a configuration runs on a path, built-in ones
+# included, as Vale resolves its sections.
+name: ls-rules
+
+files:
+  test.md: |
+    This is is a sentence.
+
+cases:
+  - name: built-in
+    about: the built-in rules have no file on the StylesPath, so this is the
+      only way to see which of them run
+    files:
+      .vale.ini: |
+        [*]
+        BasedOnStyles = Vale
+    args: ls-rules test.md
+    exit: 0
+    want: |
+      [
+          {
+              "name": "Vale.Repetition",
+              "level": "error",
+              "extends": "repetition",
+              "message": "'%s' is repeated!"
+          },
+          {
+              "name": "Vale.Spelling",
+              "level": "error",
+              "extends": "spelling",
+              "message": "Did you really mean '%s'?"
+          }
+      ]
+
+  - name: sections
+    about: a path matches the sections a lint of it would, overlapping ones
+      included, and need not exist; a level set in the configuration is the
+      level listed
+    files:
+      .vale.ini: |
+        [*]
+        BasedOnStyles = Vale
+
+        [*.{md,txt}]
+        Vale.Spelling = NO
+
+        [*.md]
+        Vale.Repetition = warning
+    args: ls-rules test.md notes.txt guide.rst
+    exit: 0
+    want: |
+      {
+          "guide.rst": [
+              {
+                  "name": "Vale.Repetition",
+                  "level": "error",
+                  "extends": "repetition",
+                  "message": "'%s' is repeated!"
+              },
+              {
+                  "name": "Vale.Spelling",
+                  "level": "error",
+                  "extends": "spelling",
+                  "message": "Did you really mean '%s'?"
+              }
+          ],
+          "notes.txt": [
+              {
+                  "name": "Vale.Repetition",
+                  "level": "error",
+                  "extends": "repetition",
+                  "message": "'%s' is repeated!"
+              }
+          ],
+          "test.md": [
+              {
+                  "name": "Vale.Repetition",
+                  "level": "warning",
+                  "extends": "repetition",
+                  "message": "'%s' is repeated!"
+              }
+          ]
+      }
+
+  - name: style-switch
+    about: a rule's own setting wins over the style's
+    files:
+      .vale.ini: |
+        [*]
+        BasedOnStyles = Vale
+        Vale = NO
+        Vale.Spelling = YES
+    args: ls-rules test.md
+    exit: 0
+    want: |
+      [
+          {
+              "name": "Vale.Spelling",
+              "level": "error",
+              "extends": "spelling",
+              "message": "Did you really mean '%s'?"
+          }
+      ]
+
+  - name: no-path
+    args: ls-rules
+    exit: 2
+    want: |
+      [ls-rules]:E101:a path expected

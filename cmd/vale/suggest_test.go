@@ -10,7 +10,8 @@ func TestUnknownCommand(t *testing.T) {
 		{"synk", "sync", true},
 		{"version", "", true},
 		{"lint", "", true},
-		{"ls-files", "", true},
+		{"ls-packages", "", true},
+		{"ls-rule", "ls-rules", true},
 		// Text: a space, a capital, or punctuation.
 		{"some text", "", false},
 		{"Teh", "", false},

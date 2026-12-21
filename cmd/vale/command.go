@@ -79,6 +79,16 @@ var commands = map[string]command{
 			"One file prints its metrics alone; several, or a directory,\n" +
 			"print an object keyed by file. --glob chooses a directory's files.",
 	},
+	"ls-rules": {
+		Run:     printRules,
+		Summary: "Print the rules the configuration runs on the given files.",
+		Usage:   "ls-rules <path>...",
+		Detail: "Resolves the configuration the way a lint run would and lists\n" +
+			"the rules it runs on each path, built-in ones included, with the\n" +
+			"level each gets there. A path need not exist: sections match on\n" +
+			"its name. One path prints a list; several print an object keyed\n" +
+			"by path.",
+	},
 	"ls-dirs": {
 		Run:     printDirs,
 		Summary: "Print the default configuration directories to stdout.",
@@ -426,6 +436,60 @@ func printMetrics(args []string, flags *core.CLIFlags) error {
 		byFile[f.Path] = roundedMetrics(f)
 	}
 	return printJSON(byFile)
+}
+
+// listedRule is one rule as `ls-rules` prints it.
+type listedRule struct {
+	Name        string `json:"name"`
+	Level       string `json:"level"`
+	Extends     string `json:"extends"`
+	Message     string `json:"message"`
+	Description string `json:"description,omitempty"`
+	Link        string `json:"link,omitempty"`
+}
+
+// printRules reports the rules the configuration runs on each path given:
+// `vale ls-rules <path>...`. A path is matched against the configuration's
+// sections by name, so it need not exist. One path prints its rules alone;
+// several print an object keyed by path, as `ls-metrics` does.
+func printRules(args []string, flags *core.CLIFlags) error {
+	if len(args) == 0 {
+		return core.NewUsageError("ls-rules", errors.New("a path expected"))
+	}
+
+	cfg, err := core.ReadPipeline(flags, false)
+	if err != nil {
+		return err
+	}
+	linter, err := lint.NewLinter(cfg)
+	if err != nil {
+		return err
+	}
+
+	byPath := make(map[string][]listedRule, len(args))
+	for _, arg := range args {
+		active, aerr := linter.ActiveRules(arg)
+		if aerr != nil {
+			return aerr
+		}
+		rules := make([]listedRule, len(active))
+		for i, r := range active {
+			rules[i] = listedRule{
+				Name:        r.Name,
+				Level:       r.Level,
+				Extends:     r.Extends,
+				Message:     r.Message,
+				Description: r.Description,
+				Link:        r.Link,
+			}
+		}
+		byPath[arg] = rules
+	}
+
+	if len(args) == 1 {
+		return printJSON(byPath[args[0]])
+	}
+	return printJSON(byPath)
 }
 
 // roundedMetrics is a file's metrics with each score at two places, which is
